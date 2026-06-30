@@ -12,7 +12,10 @@ function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-function getStatus(session: Session): {
+function getStatus(
+  session: Session,
+  totalPuzzles: number
+): {
   label: string;
   className: string;
 } {
@@ -23,6 +26,12 @@ function getStatus(session: Session): {
     };
   }
   if (session.current_puzzle > 0) {
+    if (totalPuzzles > 0 && session.current_puzzle >= totalPuzzles) {
+      return {
+        label: "At Lock 🔒",
+        className: "bg-amber-100 text-amber-800",
+      };
+    }
     return {
       label: "Playing",
       className: "bg-blue-100 text-blue-800",
@@ -243,16 +252,21 @@ export default function TeacherDashboardPage() {
                   <tr className="bg-slate-50 text-left text-slate-500">
                     <th className="px-6 py-3 font-medium">Name</th>
                     <th className="px-6 py-3 font-medium">Puzzle</th>
+                    <th className="px-6 py-3 font-medium">Items</th>
                     <th className="px-6 py-3 font-medium">Score</th>
                     <th className="px-6 py-3 font-medium">Hints</th>
+                    <th className="px-6 py-3 font-medium">Lock Tries</th>
                     <th className="px-6 py-3 font-medium">Time</th>
                     <th className="px-6 py-3 font-medium">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {sortedSessions.map((session) => {
-                    const status = getStatus(session);
+                    const totalPuzzles = room?.data?.puzzles?.length ?? 0;
+                    const status = getStatus(session, totalPuzzles);
                     const stuck = isStuck(session);
+                    const itemsCollected = session.items_collected ?? 0;
+                    const lockTries = session.lock_attempts ?? 0;
                     return (
                       <tr
                         key={session.id}
@@ -273,13 +287,23 @@ export default function TeacherDashboardPage() {
                             ? "Done"
                             : session.current_puzzle === 0
                               ? "—"
-                              : session.current_puzzle + 1}
+                              : session.current_puzzle >= totalPuzzles
+                                ? "Lock"
+                                : session.current_puzzle + 1}
+                        </td>
+                        <td className="px-6 py-4 text-slate-600">
+                          {totalPuzzles > 0
+                            ? `${itemsCollected}/${totalPuzzles}`
+                            : itemsCollected}
                         </td>
                         <td className="px-6 py-4 font-semibold text-slate-900">
                           {session.score}
                         </td>
                         <td className="px-6 py-4 text-slate-600">
                           {session.hints_used}
+                        </td>
+                        <td className="px-6 py-4 text-slate-600">
+                          {lockTries}
                         </td>
                         <td className="px-6 py-4 text-slate-600 font-mono">
                           {formatTime(session.time_seconds)}

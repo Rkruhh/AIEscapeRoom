@@ -10,6 +10,9 @@ export async function POST(req: Request) {
       hintsUsed,
       completed,
       timeSeconds,
+      itemsCollected,
+      lockAttempts,
+      incrementLockAttempts,
     } = body;
 
     if (!sessionId) {
@@ -18,16 +21,32 @@ export async function POST(req: Request) {
 
     const supabase = createServerSupabase();
 
+    const updates: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+
+    if (currentPuzzle !== undefined) updates.current_puzzle = currentPuzzle;
+    if (score !== undefined) updates.score = score;
+    if (hintsUsed !== undefined) updates.hints_used = hintsUsed;
+    if (completed !== undefined) updates.completed = completed;
+    if (timeSeconds !== undefined) updates.time_seconds = timeSeconds;
+    if (itemsCollected !== undefined) updates.items_collected = itemsCollected;
+
+    if (incrementLockAttempts) {
+      const { data: existing } = await supabase
+        .from("sessions")
+        .select("lock_attempts")
+        .eq("id", sessionId)
+        .single();
+
+      updates.lock_attempts = (existing?.lock_attempts ?? 0) + 1;
+    } else if (lockAttempts !== undefined) {
+      updates.lock_attempts = lockAttempts;
+    }
+
     const { data, error } = await supabase
       .from("sessions")
-      .update({
-        current_puzzle: currentPuzzle ?? 0,
-        score: score ?? 0,
-        hints_used: hintsUsed ?? 0,
-        completed: completed ?? false,
-        time_seconds: timeSeconds ?? 0,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updates)
       .eq("id", sessionId)
       .select()
       .single();
